@@ -38,6 +38,9 @@ type Simulator struct {
 	bklEvents []scheme.EventDef
 	// Loaded kinetic scheme (for preset expansion in lambda_expr).
 	kineticScheme *scheme.Scheme
+
+	lastSnapshotTime     float64
+	stoppedByQuasiSteady bool
 }
 
 type Values struct {
@@ -156,11 +159,26 @@ func GetCombinedAtomName(elements []configs.Element) string {
 // If the process is diffusion, the atom will move to a randomx cell if it is free.
 // Every 10% of the simulation, progress information will be displayed.
 // Additionally, every 10% of the simulation, data will be recorded in an Excel file.
+// PhysicalTime returns accumulated simulated physical time after Simulate (or during tests).
+func (s *Simulator) PhysicalTime() float64 {
+	return s.currentSimulationTime
+}
+
+// StoppedByQuasiSteady reports whether the last Simulate ended early due to quasi-steady detection.
+func (s *Simulator) StoppedByQuasiSteady() bool {
+	return s.stoppedByQuasiSteady
+}
+
+// LastRecordedSnapshotTime is the physical time of the last Excel snapshot row (0 if none).
+func (s *Simulator) LastRecordedSnapshotTime() float64 {
+	return s.lastSnapshotTime
+}
+
 func (s *Simulator) Simulate() {
 	startTime := time.Now()
 
 	progressInterval := s.simulationTime * 0.1
-	excelWriteInterval := s.simulationTime * s.cfg.Simulating.LogPercent / 100
+	excelWriteInterval := ExcelLogInterval(s.simulationTime, s.cfg.Simulating.LogPercent)
 
 	nextProgressTime := progressInterval
 	nextExcelWriteTime := excelWriteInterval
@@ -183,35 +201,10 @@ func (s *Simulator) Simulate() {
 		}
 
 		if s.currentSimulationTime >= nextExcelWriteTime {
-			s.infoCollector.ElapsedTime = s.currentSimulationTime
-			total := InfoWithCombinedAtoms{}
-
-			for elementName = range s.meta {
-				info := s.infoCollector.Info[elementName]
-				info.AtomsOnSurface = s.atomsController.AtomsOnFCenters[elementName].Len() + s.atomsController.AtomsOnSCenters[elementName].Len()
-				info.Density = float64(info.AtomsOnSurface) / (float64(s.atomsController.MatrixLimitX) * float64(s.atomsController.MatrixLimitY))
-				info.DensityF = float64(s.atomsController.AtomsOnFCenters[elementName].Len()) / (float64(s.matrix.NumOfFSites))
-				info.DensityS = float64(s.atomsController.AtomsOnSCenters[elementName].Len()) / (float64(s.matrix.NumOfSSites))
-
-				s.infoCollector.Info[elementName] = info
-
-				total.AtomsOnSurface += info.AtomsOnSurface
-				total.AdsorbedAtoms += info.AdsorbedAtoms
-				total.DesorbedAtoms += info.DesorbedAtoms
-				total.RecombEr += info.RecombEr
-				total.RecombLhF += info.RecombLhF
-				total.RecombLhS += info.RecombLhS
-			}
-
-			total.Density = float64(len(s.atomsController.AtomsOnSurface)) / (float64(s.atomsController.MatrixLimitX) * float64(s.atomsController.MatrixLimitY))
-			total.DensityF = float64(s.atomsController.AtomsOnFCenters.Len()) / (float64(s.matrix.NumOfFSites))
-			total.DensityS = float64(s.atomsController.AtomsOnSCenters.Len()) / (float64(s.matrix.NumOfSSites))
-			total.CombinedAtomsOnSurface = s.infoCollector.TotalInfo.CombinedAtomsOnSurface
-
-			s.infoCollector.TotalInfo = total
-			s.infoCollector.WriteInfo()
+			s.recordSnapshot()
 
 			if s.checkQuasiSteadyState() {
+				s.stoppedByQuasiSteady = true
 				slog.Info("Quasi-steady state reached",
 					"physical_time", s.currentSimulationTime,
 					"elapsed_time", time.Since(startTime),
@@ -224,10 +217,52 @@ func (s *Simulator) Simulate() {
 		}
 	}
 
+	if !s.stoppedByQuasiSteady && s.currentSimulationTime > s.lastSnapshotTime {
+		s.recordSnapshot()
+	}
+
 	err := s.graphicPlotter.Plot()
 	if err != nil {
 		slog.Error("plot error", "err", err)
 	}
+}
+
+// ExcelLogInterval returns the physical time between Excel/HTML snapshot rows for a run.
+// logPercent is the fraction of total simulated time between snapshots (0.1 means 10%; see README).
+func ExcelLogInterval(simulationTime, logPercent float64) float64 {
+	return simulationTime * logPercent / 100
+}
+
+func (s *Simulator) recordSnapshot() {
+	s.infoCollector.ElapsedTime = s.currentSimulationTime
+	total := InfoWithCombinedAtoms{}
+
+	var elementName string
+	for elementName = range s.meta {
+		info := s.infoCollector.Info[elementName]
+		info.AtomsOnSurface = s.atomsController.AtomsOnFCenters[elementName].Len() + s.atomsController.AtomsOnSCenters[elementName].Len()
+		info.Density = float64(info.AtomsOnSurface) / (float64(s.atomsController.MatrixLimitX) * float64(s.atomsController.MatrixLimitY))
+		info.DensityF = float64(s.atomsController.AtomsOnFCenters[elementName].Len()) / (float64(s.matrix.NumOfFSites))
+		info.DensityS = float64(s.atomsController.AtomsOnSCenters[elementName].Len()) / (float64(s.matrix.NumOfSSites))
+
+		s.infoCollector.Info[elementName] = info
+
+		total.AtomsOnSurface += info.AtomsOnSurface
+		total.AdsorbedAtoms += info.AdsorbedAtoms
+		total.DesorbedAtoms += info.DesorbedAtoms
+		total.RecombEr += info.RecombEr
+		total.RecombLhF += info.RecombLhF
+		total.RecombLhS += info.RecombLhS
+	}
+
+	total.Density = float64(len(s.atomsController.AtomsOnSurface)) / (float64(s.atomsController.MatrixLimitX) * float64(s.atomsController.MatrixLimitY))
+	total.DensityF = float64(s.atomsController.AtomsOnFCenters.Len()) / (float64(s.matrix.NumOfFSites))
+	total.DensityS = float64(s.atomsController.AtomsOnSCenters.Len()) / (float64(s.matrix.NumOfSSites))
+	total.CombinedAtomsOnSurface = s.infoCollector.TotalInfo.CombinedAtomsOnSurface
+
+	s.infoCollector.TotalInfo = total
+	s.infoCollector.WriteInfo()
+	s.lastSnapshotTime = s.currentSimulationTime
 }
 
 func (s *Simulator) getProcess() (eventType string, elementName string, processTime float64) {
