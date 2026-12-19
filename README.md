@@ -306,9 +306,9 @@ go run . 300 1e_6
 
 - **`simulating`** — параметры симуляции:
   - `matrixLenX`, `matrixLenY` — размер решётки (число сайтов).
-  - `logPercent` — доля симуляции, по которой пишутся точки в Excel (0.1 = 10%).
+  - `logPercent` — интервал записи в Excel в **процентах** от запрошенного времени прогона (`logPercent / 100 * t_end`; при `t_end = 1e-6` и `logPercent: 0.1` снимки каждые `1e-9` с; `logPercent: 10` — каждые 10% времени).
   - `floatPrecision` — знаков после запятой в Excel.
-  - `stopOnQuasiSteady`, `requiredStableChecks`, `checkParameters` — досрочная остановка при квазистационаре.
+  - `stopOnQuasiSteady`, `requiredStableChecks`, `checkParameters` — **досрочная остановка** при квазистационаре: если включено (`stopOnQuasiSteady: true` в `config.yaml`), симуляция может завершиться **раньше** времени из CLI/API, когда выбранные параметры стабильны `requiredStableChecks` раз подряд; последняя точка в Excel/HTML соответствует моменту остановки, а не обязательно `t_end`.
   - `graphicsToPlot` — какие графики строить (оси X/Y).
 
 - **`consts`** — константы поверхности:
