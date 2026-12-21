@@ -6,6 +6,8 @@ simulating:
   floatPrecision: 8
   # centerPlacement: random (default) | uniform — S-centre geometry on the lattice
   centerPlacement: random
+  # blockedHop: desorb (default) | stay — atom fate when diffusion hits occupied cell without L–H
+  # blockedHop: desorb
   graphicsToPlot:
     - xAxis: Simulation time
       yAxis: Surface coverage
