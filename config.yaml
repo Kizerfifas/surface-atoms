@@ -1,8 +1,11 @@
 simulating:
+  # log interval = logPercent/100 × simulation time (0.1 → every 0.001% of run; 10 → every 10%).
   logPercent: 0.1
   matrixLenX: 1000
   matrixLenY: 1000
   floatPrecision: 8
+  # centerPlacement: random (default) | uniform — S-centre geometry on the lattice
+  centerPlacement: random
   graphicsToPlot:
     - xAxis: Simulation time
       yAxis: Surface coverage
@@ -18,17 +21,21 @@ simulating:
       valuesWindowSize: 100
 schemePath: configs/scheme_marinov.yaml
 consts:
+  # Site densities (cm⁻²): total ≈ fDensity+sDensity; S = fi × total, F = (1−fi)× total (see README).
   fDensity: 1500000000000000
   fi: 0.002
   sDensity: 3000000000000
+  # deriveSiteDensitiesFromFi: false — set true to recompute f/s from fi while keeping f+s
 elements:
   - name: "N"
     mass: 14
+    # Activation energies Edes, Edif, Er, Erlh(S/F): J/mol; R=8.31 J/(mol·K) in formulas.
     edes: 51000
     edif: 25500
     vdes: 1000000000000000
     vdif: 10000000000000
     er: 14000
     erlh: 0
+    # erlhS / erlhF optional; each defaults to erlh. stickF / stickS optional; default 1.
     agDensity: 800000000000000
     sort: 1

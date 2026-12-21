@@ -1,9 +1,11 @@
 # Kinetic scheme: Marinov et al. (2017) O/silica R1-R7
 # BKL events use rates r1–r5 (r6, r7 are diffusion outcomes).
-# Variables: F_density, S_density, T, atomFlux, Edes, Edif, Vdes, Vdif, Er, Erlh, R (8.31).
+# Variables: F_density, S_density, T, atomFlux, Edes, Edif, Vdes, Vdif, Er, Erlh, ErlhS, ErlhF, stickF, stickS, R (8.31).
 # Math: exp, ln, sqrt, pow, ^ … OR named presets: arrhenius(V,E), per(E), adsorption_flux(), bkl_sites_rate(sites, rate).
 # Manual formulas still allowed, e.g. Vdes * exp(-Edes / (R * T)).
 
+# r1 and r3 share adsorption_flux() = Φ/(F_density+S_density); BKL multiplies by free_F vs free_S sites.
+# Sticking coefficients stickF/stickS are applied to r1/r3 after scheme eval (defaults 1).
 rates:
   - id: r1
     expr: "adsorption_flux()"
@@ -19,9 +21,9 @@ rates:
 # Probabilities when diffusion lands on occupied S or F site (E-R / L-H).
 probabilities:
   - id: recomb_S
-    expr: "per(Er)"
+    expr: "plh(ErlhS)"
   - id: recomb_F
-    expr: "plh(Erlh)"
+    expr: "plh(ErlhF)"
 
 events:
   - event_type: adsorption_F

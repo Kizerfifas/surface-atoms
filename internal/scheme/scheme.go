@@ -44,6 +44,10 @@ type EvalContext struct {
 	Vdif      float64
 	Er        float64
 	Erlh      float64
+	ErlhS     float64
+	ErlhF     float64
+	StickF    float64
+	StickS    float64
 }
 
 // ComputedRates holds evaluated rates and probabilities for one element at given T.
@@ -86,6 +90,10 @@ func (s *Scheme) Eval(ctx *EvalContext) (*ComputedRates, error) {
 		"Vdif":      ctx.Vdif,
 		"Er":        ctx.Er,
 		"Erlh":      ctx.Erlh,
+		"ErlhS":     ctx.ErlhS,
+		"ErlhF":     ctx.ErlhF,
+		"stickF":    ctx.StickF,
+		"stickS":    ctx.StickS,
 		"R":         MarinovR,
 	}
 	rates := make(map[string]float64)

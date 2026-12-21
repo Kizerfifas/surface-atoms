@@ -28,9 +28,12 @@ type Info struct {
 	Density        float64
 	DensityF       float64
 	DensityS       float64
-	RecombEr       float64
-	RecombLhF      float64
-	RecombLhS      float64
+	RecombEr            float64
+	RecombLhF           float64
+	RecombLhS           float64
+	MeanDiffusionHops   float64
+	SumDiffusionHops    int
+	TerminalAtomCount   int
 }
 
 type InfoWithCombinedAtoms struct {
@@ -61,6 +64,7 @@ func NewInfoCollector(fileName string, floatPrecision int, elements []configs.El
 		"Recomb Er",
 		"Recomb Lh F",
 		"Recomb Lh S",
+		"Mean diffusion hops",
 	)
 
 	if combinedAtom != nil {
@@ -80,6 +84,7 @@ func NewInfoCollector(fileName string, floatPrecision int, elements []configs.El
 				fmt.Sprintf("%s - Recomb Er", element.Name),
 				fmt.Sprintf("%s - Recomb Lh F", element.Name),
 				fmt.Sprintf("%s - Recomb Lh S", element.Name),
+				fmt.Sprintf("%s - Mean diffusion hops", element.Name),
 			)
 			elementOrder = append(elementOrder, element.Name)
 		}
@@ -136,6 +141,7 @@ func (i *InfoCollector) WriteInfo() {
 	row.AddCell().SetFloat(roundToDecimals(i.TotalInfo.RecombEr, i.floatPrecision))
 	row.AddCell().SetFloat(roundToDecimals(i.TotalInfo.RecombLhF, i.floatPrecision))
 	row.AddCell().SetFloat(roundToDecimals(i.TotalInfo.RecombLhS, i.floatPrecision))
+	row.AddCell().SetFloat(roundToDecimals(i.TotalInfo.MeanDiffusionHops, i.floatPrecision))
 	if i.combinedAtom != nil {
 		row.AddCell().SetInt(i.TotalInfo.CombinedAtomsOnSurface)
 	}
@@ -159,6 +165,7 @@ func (i *InfoCollector) WriteInfo() {
 		row.AddCell().SetFloat(roundToDecimals(info.RecombEr, i.floatPrecision))
 		row.AddCell().SetFloat(roundToDecimals(info.RecombLhF, i.floatPrecision))
 		row.AddCell().SetFloat(roundToDecimals(info.RecombLhS, i.floatPrecision))
+		row.AddCell().SetFloat(roundToDecimals(info.MeanDiffusionHops, i.floatPrecision))
 	}
 
 	if err = file.Save(i.fileName); err != nil {

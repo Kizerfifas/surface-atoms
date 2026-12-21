@@ -2,6 +2,7 @@ package simulator
 
 import (
 	"log/slog"
+	"main/configs"
 	"main/internal/scheme"
 )
 
@@ -15,6 +16,7 @@ func (s *Simulator) lambdaContext(elementName string, meta SimulationMeta) *sche
 		"r6": meta.RateByID("r6"),
 		"r7": meta.RateByID("r7"),
 	}
+	el := s.elementByName(elementName)
 	return &scheme.LambdaContext{
 		FreeFSites: s.matrix.CountFreeCellsOfFCenters(),
 		FreeSSites: s.matrix.CountFreeCellsOfSCenters(),
@@ -25,6 +27,8 @@ func (s *Simulator) lambdaContext(elementName string, meta SimulationMeta) *sche
 		S_density:  s.cfg.Constants.SDensity,
 		AtomFlux:   meta.atomFlux,
 		T:          float64(s.temperature),
+		StickF:     el.EffectiveStickF(),
+		StickS:     el.EffectiveStickS(),
 	}
 }
 
@@ -70,6 +74,15 @@ func (s *Simulator) calcBuiltinEventLambda(eventType, rateID, elementName string
 	default:
 		return 0
 	}
+}
+
+func (s *Simulator) elementByName(name string) configs.Element {
+	for _, e := range s.cfg.Elements {
+		if e.Name == name {
+			return e
+		}
+	}
+	return configs.Element{}
 }
 
 func (s *Simulator) executeEvent(eventType, elementName string, meta SimulationMeta) {

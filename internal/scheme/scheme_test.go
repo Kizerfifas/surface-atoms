@@ -62,6 +62,8 @@ func TestEval(t *testing.T) {
 		Vdif:      1e13,
 		Er:        14000,
 		Erlh:      0,
+		ErlhS:     0,
+		ErlhF:     0,
 	}
 	cr, err := sch.Eval(ctx)
 	if err != nil {
@@ -90,12 +92,11 @@ func TestEval(t *testing.T) {
 	if math.Abs(cr.R5-wantR5) > 1e-6*wantR5 {
 		t.Errorf("R5: got %e, want %e", cr.R5, wantR5)
 	}
-	// ProbRecombS = exp(-Er/(8.31*T))
-	wantPS := math.Exp(-ctx.Er / (8.31 * ctx.T))
+	// ProbRecombS/F = plh(ErlhS/ErlhF); Erlh=0 -> exp(0) = 1
+	wantPS := math.Exp(-ctx.ErlhS / (8.31 * ctx.T))
 	if math.Abs(cr.ProbRecombS-wantPS) > 1e-9 {
 		t.Errorf("ProbRecombS: got %e, want %e", cr.ProbRecombS, wantPS)
 	}
-	// Erlh=0 -> ProbRecombF = exp(0) = 1
 	if math.Abs(cr.ProbRecombF-1.0) > 1e-9 {
 		t.Errorf("ProbRecombF: got %e, want 1", cr.ProbRecombF)
 	}
