@@ -27,6 +27,8 @@ type Simulating struct {
 	CheckParameters      []CheckParameter `json:"checkParameters"` // ["density", "densityF", "densityS"]
 	// CenterPlacement: random (default) or uniform S-centre sub-lattice.
 	CenterPlacement string `json:"centerPlacement"`
+	// BlockedHop: when diffusion targets an occupied cell and L–H does not occur — "desorb" (default) removes the moving atom; "stay" leaves it on the source cell.
+	BlockedHop string `json:"blockedHop"`
 }
 
 type CheckParameter struct {
@@ -73,6 +75,10 @@ func New() (Config, error) {
 
 	var configStruct Config
 	if err := k.UnmarshalWithConf("", &configStruct, koanf.UnmarshalConf{Tag: "json"}); err != nil {
+		return Config{}, err
+	}
+
+	if err := configStruct.Validate(); err != nil {
 		return Config{}, err
 	}
 

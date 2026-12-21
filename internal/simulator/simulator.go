@@ -338,6 +338,7 @@ func (s *Simulator) adsorbAtom(center rune, elementName string) {
 	cellId, cellData, exist := freeCells.Random()
 	if !exist {
 		slog.Error("no free cells", "cell_id", cellId)
+		return
 	}
 
 	atom := Atom{
@@ -377,6 +378,7 @@ func (s *Simulator) desorbAtom(center rune, elementName string) {
 	cellId, atom, exist := atoms.Random()
 	if !exist {
 		slog.Error("no occupied cells", "cell_id", cellId)
+		return
 	}
 
 	info := s.infoCollector.Info[elementName]
@@ -387,21 +389,44 @@ func (s *Simulator) desorbAtom(center rune, elementName string) {
 	s.atomsController.RemoveAtomFromSurface(atom.Id)
 }
 
+// RecombEr implements Eley–Rideal at S-sites: removes a surface atom of elementName from S;
+// gas partner species for mixed-molecule stats is chosen by atom-flux shares (pickGasSpeciesForER).
+
+// pickGasSpeciesForER selects the plasma gas species for Eley–Rideal pairing:
+// probability proportional to each element's atom flux Φ (same Φ as in adsorption rates).
+func (s *Simulator) pickGasSpeciesForER() string {
+	if len(s.elems) == 1 {
+		return s.elems[0]
+	}
+	total := 0.0
+	fluxes := make([]float64, len(s.elems))
+	for i, name := range s.elems {
+		fluxes[i] = s.meta[name].atomFlux
+		total += fluxes[i]
+	}
+	if total <= 0 {
+		return s.elems[randomx.Int(len(s.elems))]
+	}
+	r := randomx.Float64() * total
+	for i, name := range s.elems {
+		r -= fluxes[i]
+		if r <= 0 {
+			return name
+		}
+	}
+	return s.elems[len(s.elems)-1]
+}
+
 func (s *Simulator) RecombEr(elementName string) {
 	info := s.infoCollector.Info[elementName]
 	info.RecombEr += 1
-	info.DesorbedAtoms += 1
 	s.infoCollector.Info[elementName] = info
 
-	randomElement := s.elems[randomx.Int(len(s.elems))]
-	randomElementInfo := s.infoCollector.Info[randomElement]
-	randomElementInfo.RecombEr += 1
-	s.infoCollector.Info[randomElement] = randomElementInfo
-
-	if elementName != randomElement {
+	gasSpecies := s.pickGasSpeciesForER()
+	if gasSpecies != elementName {
 		s.infoCollector.TotalInfo.CombinedAtomsOnSurface++
 	}
-	s.desorbAtom('S', randomElement)
+	s.desorbAtom('S', elementName)
 }
 
 func (s *Simulator) moveRandomAtom(elementName string, meta SimulationMeta) {
@@ -465,6 +490,10 @@ func (s *Simulator) moveRandomAtom(elementName string, meta SimulationMeta) {
 		s.atomsController.RemoveAtomFromSurface(atom.Id)
 		s.atomsController.RemoveAtomFromSurface(nextCellInfo.AtomId)
 	default:
+		if s.cfg.Simulating.EffectiveBlockedHop() == configs.BlockedHopStay {
+			s.infoCollector.Info[elementName] = info
+			return
+		}
 		s.recordTerminalHops(atom)
 		s.atomsController.RemoveAtomFromSurface(atom.Id)
 

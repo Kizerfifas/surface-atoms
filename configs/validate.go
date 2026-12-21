@@ -9,6 +9,11 @@ import (
 
 const densityConsistencyRelativeTol = 0.02
 
+const (
+	BlockedHopDesorb = "desorb"
+	BlockedHopStay   = "stay"
+)
+
 // NormalizeCenterPlacement returns "random" or "uniform".
 func NormalizeCenterPlacement(s string) string {
 	switch strings.ToLower(strings.TrimSpace(s)) {
@@ -17,6 +22,20 @@ func NormalizeCenterPlacement(s string) string {
 	default:
 		return "random"
 	}
+}
+
+// NormalizeBlockedHop returns blocked-hop handling; empty means legacy default (desorb).
+func NormalizeBlockedHop(blockedHop string) string {
+	bh := strings.ToLower(strings.TrimSpace(blockedHop))
+	if bh == "" {
+		return BlockedHopDesorb
+	}
+	return bh
+}
+
+// EffectiveBlockedHop returns blocked-hop handling; empty means legacy default (desorb).
+func (s Simulating) EffectiveBlockedHop() string {
+	return NormalizeBlockedHop(s.BlockedHop)
 }
 
 // ApplyDerivedSiteDensities recomputes fDensity and sDensity from fi and their sum when enabled.
@@ -77,4 +96,16 @@ func DensityConsistencyMessage(c Constants) string {
 		return fmt.Sprintf("inconsistent: relS=%.4g relF=%.4g", relS, relF)
 	}
 	return "ok"
+}
+
+// Validate checks config fields after load.
+func (c *Config) Validate() error {
+	bh := strings.ToLower(strings.TrimSpace(c.Simulating.BlockedHop))
+	if bh == "" {
+		return nil
+	}
+	if bh != BlockedHopDesorb && bh != BlockedHopStay {
+		return fmt.Errorf("simulating.blockedHop: want %q or %q, got %q", BlockedHopDesorb, BlockedHopStay, c.Simulating.BlockedHop)
+	}
+	return nil
 }
