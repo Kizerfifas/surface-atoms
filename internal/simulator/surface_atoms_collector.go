@@ -54,6 +54,7 @@ type Atom struct {
 	Y              uint32
 	OccupiedCentre rune
 	ElementName    string
+	DiffusionHops  int
 }
 
 func (a *Atom) ChangePosition(x uint32, y uint32, center rune) {

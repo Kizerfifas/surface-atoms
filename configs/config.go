@@ -25,6 +25,8 @@ type Simulating struct {
 	StopOnQuasiSteady    bool             `json:"stopOnQuasiSteady"`
 	RequiredStableChecks int              `json:"requiredStableChecks"`
 	CheckParameters      []CheckParameter `json:"checkParameters"` // ["density", "densityF", "densityS"]
+	// CenterPlacement: random (default) or uniform S-centre sub-lattice.
+	CenterPlacement string `json:"centerPlacement"`
 }
 
 type CheckParameter struct {
@@ -40,10 +42,14 @@ type Element struct {
 	Edif      float64 `json:"edif"`
 	Vdes      float64 `json:"vdes"`
 	Vdif      float64 `json:"vdif"`
-	Er        float64 `json:"er"`
-	Erlh      float64 `json:"erlh"`
-	AgDensity float64 `json:"agDensity"`
-	Sort      uint8   `json:"sort"`
+	Er        float64  `json:"er"`
+	Erlh      float64  `json:"erlh"`
+	ErlhS     *float64 `json:"erlhS,omitempty"`
+	ErlhF     *float64 `json:"erlhF,omitempty"`
+	StickF    *float64 `json:"stickF,omitempty"`
+	StickS    *float64 `json:"stickS,omitempty"`
+	AgDensity float64  `json:"agDensity"`
+	Sort      uint8    `json:"sort"`
 }
 
 type GraphicToPlot struct {
@@ -54,6 +60,8 @@ type Constants struct {
 	FDensity float64 `json:"fDensity"`
 	Fi       float64 `json:"fi"`
 	SDensity float64 `json:"sDensity"`
+	// DeriveSiteDensitiesFromFi: when true, set sDensity=fi×(f+s) and fDensity=(1−fi)×(f+s) at load (sum unchanged).
+	DeriveSiteDensitiesFromFi bool `json:"deriveSiteDensitiesFromFi"`
 }
 
 func New() (Config, error) {

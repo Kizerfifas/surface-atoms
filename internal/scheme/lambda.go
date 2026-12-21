@@ -17,6 +17,8 @@ type LambdaContext struct {
 	S_density  float64
 	AtomFlux   float64
 	T          float64
+	StickF     float64
+	StickS     float64
 }
 
 // EvalLambdaExpr evaluates a BKL lambda expression using builtin presets only.
@@ -47,6 +49,8 @@ func (s *Scheme) EvalLambdaExpr(expr string, ctx *LambdaContext) (float64, error
 		"S_density":    ctx.S_density,
 		"atomFlux":     ctx.AtomFlux,
 		"T":            ctx.T,
+		"stickF":       ctx.StickF,
+		"stickS":       ctx.StickS,
 		"R":            MarinovR,
 	}
 	for id, v := range ctx.Rates {

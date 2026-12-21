@@ -43,9 +43,11 @@ func (m SimulationMeta) RateByID(id string) float64 {
 
 func Fill(element configs.Element, constants configs.Constants, temperature float64) SimulationMeta {
 	atomFlux := calculateAtomFlux(element, temperature)
-	r1 := calcR1(constants, atomFlux)
+	stickF := element.EffectiveStickF()
+	stickS := element.EffectiveStickS()
+	r1 := calcR1(constants, atomFlux, stickF)
 	r2 := calcR2(element, temperature)
-	r3 := calcR3(constants, atomFlux)
+	r3 := calcR3(constants, atomFlux, stickS)
 	r4 := calcR4(element, temperature, r3)
 	r5 := calcR5(element, temperature)
 	r6 := calcR6(element, temperature, r5)
@@ -77,9 +79,8 @@ func calculateAtomFlux(element configs.Element, temperature float64) float64 {
 	return atomFlux
 }
 
-func calcR1(constants configs.Constants, atomFlux float64) float64 {
-	r1 := atomFlux / (constants.FDensity + constants.SDensity)
-	return r1
+func calcR1(constants configs.Constants, atomFlux float64, stickF float64) float64 {
+	return stickF * atomFlux / (constants.FDensity + constants.SDensity)
 }
 
 func calcR2(element configs.Element, temperature float64) float64 {
@@ -87,9 +88,8 @@ func calcR2(element configs.Element, temperature float64) float64 {
 	return r2
 }
 
-func calcR3(constants configs.Constants, atomFlux float64) float64 {
-	r3 := atomFlux / (constants.FDensity + constants.SDensity)
-	return r3
+func calcR3(constants configs.Constants, atomFlux float64, stickS float64) float64 {
+	return stickS * atomFlux / (constants.FDensity + constants.SDensity)
 }
 
 func calcR4(element configs.Element, temperature float64, r3 float64) float64 {
@@ -103,22 +103,20 @@ func calcR5(element configs.Element, temperature float64) float64 {
 }
 
 func calcR6(element configs.Element, temperature float64, r5 float64) float64 {
-	r6 := math.Exp(-element.Er/(8.31*temperature)) * r5
-	return r6
+	return math.Exp(-element.EffectiveErlhS()/(8.31*temperature)) * r5
 }
 
 func calcR7(element configs.Element, temperature float64, r5 float64) float64 {
-	r7 := math.Exp(-element.Erlh/(8.31*temperature)) * r5
-	return r7
+	return math.Exp(-element.EffectiveErlhF()/(8.31*temperature)) * r5
 }
 
 // TODO: для разных элементов добавить
 func calcRecombinationProbabilityOnSSite(element configs.Element, temperature float64) float64 {
-	return math.Exp(-element.Er / (8.31 * float64(temperature)))
+	return math.Exp(-element.EffectiveErlhS() / (8.31 * float64(temperature)))
 }
 
 func calcRecombinationProbabilityOnFSite(element configs.Element, temperature float64) float64 {
-	return math.Exp(-element.Erlh / (8.31 * float64(temperature)))
+	return math.Exp(-element.EffectiveErlhF() / (8.31 * float64(temperature)))
 }
 
 // FillFromScheme builds SimulationMeta from an external scheme (variant A).
@@ -136,10 +134,20 @@ func FillFromScheme(sch *scheme.Scheme, element configs.Element, constants confi
 		Vdif:      element.Vdif,
 		Er:        element.Er,
 		Erlh:      element.Erlh,
+		ErlhS:     element.EffectiveErlhS(),
+		ErlhF:     element.EffectiveErlhF(),
+		StickF:    element.EffectiveStickF(),
+		StickS:    element.EffectiveStickS(),
 	}
 	cr, err := sch.Eval(ctx)
 	if err != nil {
 		return SimulationMeta{}, err
+	}
+	stickF := element.EffectiveStickF()
+	stickS := element.EffectiveStickS()
+	if stickF != 1 || stickS != 1 {
+		cr.R1 *= stickF
+		cr.R3 *= stickS
 	}
 	// r6, r7 are used in reporting (calcProbabilitySLh/FLh); derive from r5 and probs.
 	r6 := cr.ProbRecombS * cr.R5

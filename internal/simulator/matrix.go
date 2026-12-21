@@ -4,6 +4,7 @@ import (
 	"crypto/rand"
 	"main/configs"
 	"main/internal/random"
+	"math"
 	"math/big"
 )
 
@@ -43,7 +44,7 @@ func NewMatrix(consts configs.Constants) *Matrix {
 
 // Init initializes the matrix with the given size.
 // It fills the matrix with data and calculates the number of S- and F-centers.
-func (m *Matrix) Init(x, y int) {
+func (m *Matrix) Init(x, y int, placement string) {
 	m.cells = make([][]CellData, x)
 
 	m.NumOfSSites = int(float64(x) * float64(y) * m.consts.Fi)
@@ -64,20 +65,62 @@ func (m *Matrix) Init(x, y int) {
 		}
 	}
 
+	if configs.NormalizeCenterPlacement(placement) == "uniform" {
+		m.placeSCentersUniform(x, y)
+	} else {
+		m.placeSCentersRandom(x, y)
+	}
+}
+
+func (m *Matrix) placeSCentersRandom(x, y int) {
 	for range m.NumOfSSites {
 		for {
-			randomI, _ := rand.Int(rand.Reader, big.NewInt(int64(x-1)))
-			randomJ, _ := rand.Int(rand.Reader, big.NewInt(int64(y-1)))
+			randomI, _ := rand.Int(rand.Reader, big.NewInt(int64(x)))
+			randomJ, _ := rand.Int(rand.Reader, big.NewInt(int64(y)))
 
 			i, j := int(randomI.Int64()), int(randomJ.Int64())
-			if m.cells[j][i].Center != 'S' {
-				m.cells[j][i].Center = 'S'
-				m.FreeCellsOfSCenters.Add(m.cells[j][i].Id, m.cells[j][i])
-				m.FreeCellsOfFCenters.Remove(m.cells[j][i].Id)
+			if m.cells[i][j].Center != 'S' {
+				m.markSCenter(i, j)
 				break
 			}
 		}
 	}
+}
+
+func (m *Matrix) placeSCentersUniform(x, y int) {
+	n := m.NumOfSSites
+	if n <= 0 {
+		return
+	}
+	spacing := math.Sqrt(float64(x*y) / float64(n))
+	step := int(math.Max(1, math.Round(spacing)))
+	offset := step / 2
+	placed := 0
+	for i := 0; i < x && placed < n; i++ {
+		for j := 0; j < y && placed < n; j++ {
+			if i%step == offset && j%step == offset {
+				m.markSCenter(i, j)
+				placed++
+			}
+		}
+	}
+	for i := 0; i < x && placed < n; i++ {
+		for j := 0; j < y && placed < n; j++ {
+			if m.cells[i][j].Center != 'S' {
+				m.markSCenter(i, j)
+				placed++
+			}
+		}
+	}
+}
+
+func (m *Matrix) markSCenter(i, j int) {
+	if m.cells[i][j].Center == 'S' {
+		return
+	}
+	m.cells[i][j].Center = 'S'
+	m.FreeCellsOfSCenters.Add(m.cells[i][j].Id, m.cells[i][j])
+	m.FreeCellsOfFCenters.Remove(m.cells[i][j].Id)
 }
 
 // SetAtomOnCell places an atom on the cell (x, y) with the given atomId.

@@ -56,8 +56,11 @@ func NewValues() *Values {
 }
 
 func NewSimulator(cfg configs.Config, temperature int, simulationTime float64) *Simulator {
+	cfg.ApplyDerivedSiteDensities()
+	configs.WarnIfDensityInconsistent(cfg)
+
 	matrix := NewMatrix(cfg.Constants)
-	matrix.Init(cfg.Simulating.MatrixLenX, cfg.Simulating.MatrixLenY)
+	matrix.Init(cfg.Simulating.MatrixLenX, cfg.Simulating.MatrixLenY, cfg.Simulating.CenterPlacement)
 
 	atomsController := NewSurfaceAtomsController(cfg.Simulating.MatrixLenX, cfg.Simulating.MatrixLenY, matrix, cfg.Elements)
 
@@ -253,6 +256,11 @@ func (s *Simulator) recordSnapshot() {
 		total.RecombEr += info.RecombEr
 		total.RecombLhF += info.RecombLhF
 		total.RecombLhS += info.RecombLhS
+		total.SumDiffusionHops += info.SumDiffusionHops
+		total.TerminalAtomCount += info.TerminalAtomCount
+	}
+	if total.TerminalAtomCount > 0 {
+		total.MeanDiffusionHops = float64(total.SumDiffusionHops) / float64(total.TerminalAtomCount)
 	}
 
 	total.Density = float64(len(s.atomsController.AtomsOnSurface)) / (float64(s.atomsController.MatrixLimitX) * float64(s.atomsController.MatrixLimitY))
@@ -346,6 +354,16 @@ func (s *Simulator) adsorbAtom(center rune, elementName string) {
 	s.atomsController.AddAtomOnSurface(atom)
 }
 
+func (s *Simulator) recordTerminalHops(atom Atom) {
+	info := s.infoCollector.Info[atom.ElementName]
+	info.TerminalAtomCount++
+	info.SumDiffusionHops += atom.DiffusionHops
+	if info.TerminalAtomCount > 0 {
+		info.MeanDiffusionHops = float64(info.SumDiffusionHops) / float64(info.TerminalAtomCount)
+	}
+	s.infoCollector.Info[atom.ElementName] = info
+}
+
 func (s *Simulator) desorbAtom(center rune, elementName string) {
 	var atoms *randomx.Map[int, Atom]
 
@@ -365,6 +383,7 @@ func (s *Simulator) desorbAtom(center rune, elementName string) {
 	info.DesorbedAtoms += 1
 	s.infoCollector.Info[elementName] = info
 
+	s.recordTerminalHops(atom)
 	s.atomsController.RemoveAtomFromSurface(atom.Id)
 }
 
@@ -400,6 +419,9 @@ func (s *Simulator) moveRandomAtom(elementName string, meta SimulationMeta) {
 
 	nextCellInfo := s.matrix.GetCellInfo(nextX, nextY)
 
+	atom.DiffusionHops++
+	s.atomsController.AtomsOnSurface[atom.Id] = atom
+
 	info := s.infoCollector.Info[elementName]
 	switch {
 	case nextCellInfo.IsFree:
@@ -409,11 +431,13 @@ func (s *Simulator) moveRandomAtom(elementName string, meta SimulationMeta) {
 		info.RecombLhS += 1
 		s.infoCollector.Info[elementName] = info
 
+		s.recordTerminalHops(atom)
 		nextAtom := s.atomsController.AtomsOnSurface[nextCellInfo.AtomId]
 		nextElementInfo := s.infoCollector.Info[nextAtom.ElementName]
 		nextElementInfo.DesorbedAtoms += 1
 		nextElementInfo.RecombLhS += 1
 		s.infoCollector.Info[nextAtom.ElementName] = nextElementInfo
+		s.recordTerminalHops(nextAtom)
 
 		if IsDifferentAtoms(elementName, nextAtom.ElementName) {
 			s.infoCollector.TotalInfo.CombinedAtomsOnSurface++
@@ -426,11 +450,13 @@ func (s *Simulator) moveRandomAtom(elementName string, meta SimulationMeta) {
 		info.RecombLhF += 1
 		s.infoCollector.Info[elementName] = info
 
+		s.recordTerminalHops(atom)
 		nextAtom := s.atomsController.AtomsOnSurface[nextCellInfo.AtomId]
 		nextElementInfo := s.infoCollector.Info[nextAtom.ElementName]
 		nextElementInfo.DesorbedAtoms += 1
 		nextElementInfo.RecombLhF += 1
 		s.infoCollector.Info[nextAtom.ElementName] = nextElementInfo
+		s.recordTerminalHops(nextAtom)
 
 		if IsDifferentAtoms(elementName, nextAtom.ElementName) {
 			s.infoCollector.TotalInfo.CombinedAtomsOnSurface++
@@ -439,6 +465,7 @@ func (s *Simulator) moveRandomAtom(elementName string, meta SimulationMeta) {
 		s.atomsController.RemoveAtomFromSurface(atom.Id)
 		s.atomsController.RemoveAtomFromSurface(nextCellInfo.AtomId)
 	default:
+		s.recordTerminalHops(atom)
 		s.atomsController.RemoveAtomFromSurface(atom.Id)
 
 		info.DesorbedAtoms += 1

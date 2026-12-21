@@ -3,6 +3,7 @@ package simulator
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/tealeg/xlsx"
@@ -35,18 +36,34 @@ func baseTestSimulating() configs.Simulating {
 	}
 }
 
-func newTestSimulator(t *testing.T, cfg configs.Config, temperature int, simulationTime float64) *Simulator {
+func simulatorTestRepoRoot() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
+}
+
+func newTestSimulatorFromConfig(t *testing.T, cfg configs.Config, workDir string, temperature int, simulationTime float64) *Simulator {
 	t.Helper()
-	dir := t.TempDir()
+	dir := workDir
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if cfg.SchemePath != "" && !filepath.IsAbs(cfg.SchemePath) {
+		cfg.SchemePath = filepath.Join(simulatorTestRepoRoot(), filepath.Base(cfg.SchemePath))
+		if _, err := os.Stat(cfg.SchemePath); err != nil {
+			cfg.SchemePath = filepath.Join(simulatorTestRepoRoot(), "configs", filepath.Base(cfg.SchemePath))
+		}
 	}
 	if err = os.Chdir(dir); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chdir(wd) })
 	return NewSimulator(cfg, temperature, simulationTime)
+}
+
+func newTestSimulator(t *testing.T, cfg configs.Config, temperature int, simulationTime float64) *Simulator {
+	t.Helper()
+	return newTestSimulatorFromConfig(t, cfg, t.TempDir(), temperature, simulationTime)
 }
 
 func lastExcelSimulationTime(t *testing.T, sim *Simulator) float64 {
