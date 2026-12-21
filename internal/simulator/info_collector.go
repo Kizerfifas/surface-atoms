@@ -129,7 +129,7 @@ func (i *InfoCollector) WriteInfo() {
 	row := file.Sheet["Sheet1"].AddRow()
 
 	// Write common info (step and time)
-	row.AddCell().SetFloat(roundToDecimals(i.ElapsedTime, i.floatPrecision))
+	row.AddCell().SetFloat(elapsedTimeForExcel(i.ElapsedTime, i.floatPrecision))
 
 	// Write total info
 	row.AddCell().SetInt(i.TotalInfo.AtomsOnSurface)
@@ -176,4 +176,13 @@ func (i *InfoCollector) WriteInfo() {
 func roundToDecimals(value float64, precision int) float64 {
 	factor := math.Pow(10, float64(precision))
 	return math.Round(value*factor) / factor
+}
+
+// elapsedTimeForExcel preserves sub-resolution simulation times that would round to zero.
+func elapsedTimeForExcel(elapsed float64, precision int) float64 {
+	rounded := roundToDecimals(elapsed, precision)
+	if rounded == 0 && elapsed != 0 {
+		return elapsed
+	}
+	return rounded
 }
